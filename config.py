@@ -1,19 +1,17 @@
+import os
 from zoneinfo import ZoneInfo
+from dotenv import load_dotenv
 
-# Bot token va guruh ID lar
-TOKEN = "BOT_TOKENINGIZNI_BU_YERGA_QOYING"
+load_dotenv()
+TOKEN = os.getenv("BOT_TOKEN")
+
 DRIVERS_CHAT_ID = -1001111111111
 RATINGS_CHAT_ID = -1002222222222
 PAYMENTS_CHAT_ID = -1003333333333
 
-# Adminlar ro‘yxati
 ADMIN_IDS = [123456789]
-
-# To‘lov sozlamalari
 CARD_NUMBER = "8600 1234 5678 9012"
 CARD_HOLDER = "ISMI FAMILIYA"
 SUBSCRIPTION_PRICE = 99_000
 
-# Tashkent vaqti
 TZ = ZoneInfo("Asia/Tashkent")
-
