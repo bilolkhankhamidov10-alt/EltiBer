@@ -1,31 +1,40 @@
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton
 
+# --- Asosiy tugmalar ---
 CANCEL = "❌ Bekor qilish"
 BACK   = "◀️ Ortga"
 HOZIR  = "🕒 Hozir"
 BOSHQA = "⌨️ Boshqa vaqt"
 
-def order_keyboard():
+# --- Buyurtma turi tugmalari ---
+LOCAL_SCOPE = "🏙 Qo‘qon ichida"
+INTERCITY_SCOPE = "🛣 Qo‘qondan viloyatga"
+
+def scope_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="🚖 Buyurtma berish")],
-            [KeyboardButton(text="👨‍✈️ Haydovchi bo‘lish")],
-            [KeyboardButton(text="📞 Biz bilan bog‘lanish")],
+            [KeyboardButton(text=LOCAL_SCOPE)],
+            [KeyboardButton(text=INTERCITY_SCOPE)],
+            [KeyboardButton(text=CANCEL)]
         ],
         resize_keyboard=True
     )
 
+# --- Mashina tanlash ---
 def vehicle_keyboard():
+    vehicles = ["Labo", "Damas", "Porter", "Isuzu", "Sprinter", "Vito"]
+    rows = [[KeyboardButton(text=v)] for v in vehicles]
+    rows.append([KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+
+# --- Telefon raqam ulashish ---
+def contact_keyboard(text="📲 Telefon raqamni yuborish"):
     return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="Labo"), KeyboardButton(text="Damas")],
-            [KeyboardButton(text="Porter"), KeyboardButton(text="Isuzu")],
-            [KeyboardButton(text="Vito"), KeyboardButton(text="Sprinter")],
-            [KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)]
-        ],
+        keyboard=[[KeyboardButton(text=text, request_contact=True)]],
         resize_keyboard=True
     )
 
+# --- Lokatsiya yuborish ---
 def pickup_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
@@ -35,6 +44,18 @@ def pickup_keyboard():
         resize_keyboard=True
     )
 
+# --- Asosiy menyu ---
+def order_keyboard():
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="🚖 Buyurtma berish")],
+            [KeyboardButton(text="👨‍✈️ Haydovchi bo‘lish")],
+            [KeyboardButton(text="📞 Biz bilan bog‘lanish")]
+        ],
+        resize_keyboard=True
+    )
+
+# --- Vaqt tugmalari ---
 def when_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
@@ -44,3 +65,14 @@ def when_keyboard():
         resize_keyboard=True
     )
 
+# --- Viloyatlar ro‘yxati (intercity uchun) ---
+REGIONS = [
+    "Andijon", "Namangan", "Farg‘ona", "Toshkent", "Samarqand",
+    "Buxoro", "Jizzax", "Sirdaryo", "Surxondaryo", "Qashqadaryo",
+    "Navoiy", "Xorazm", "Qoraqalpog‘iston"
+]
+
+def region_keyboard():
+    rows = [[KeyboardButton(text=r)] for r in REGIONS]
+    rows.append([KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
