@@ -1,6 +1,6 @@
 # handlers/customer.py
 from aiogram import types, F
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardRemove
 from keyboards import (
     order_keyboard, vehicle_keyboard, pickup_keyboard, when_keyboard,
     scope_keyboard, region_keyboard,
@@ -9,7 +9,7 @@ from keyboards import (
 from datetime import datetime
 import config
 
-# Xotira (oddiy RAM; kerak bo‘lsa siz buning o‘rniga DB ishlatishingiz mumkin)
+# Xotira (oddiy RAM; kerak bo‘lsa DB ga almashtiring)
 drafts = {}   # {customer_id: {...}}
 orders = {}   # {customer_id: {...}}
 
@@ -19,7 +19,7 @@ def register_handlers(dp):
     @dp.message(F.text == "🚖 Buyurtma berish")
     async def new_order(message: types.Message):
         uid = message.from_user.id
-        drafts[uid] = {"stage": "scope"}   # birinchi bosqich: yo‘nalish turi
+        drafts[uid] = {"stage": "scope"}   # 1-bosqich: yo‘nalish turi
         await message.answer("🗺 Buyurtma turini tanlang:", reply_markup=scope_keyboard())
 
     # 📥 Buyurtma oqimi (bosqichma-bosqich)
@@ -65,7 +65,7 @@ def register_handlers(dp):
                 d["stage"] = "from"
                 await message.answer("📍 Yuk qayerdan olinadi?", reply_markup=pickup_keyboard())
             else:
-                # Intercity oqimida 'from' allaqachon Qo‘qon bo‘ladi
+                # Intercity: from = Qo‘qon (oldin qo‘ydik)
                 d["stage"] = "when"
                 await message.answer("🕒 Qaysi vaqtda kerak?", reply_markup=when_keyboard())
             return
@@ -98,9 +98,16 @@ def register_handlers(dp):
                 except Exception:
                     await message.answer("❗️ Format noto‘g‘ri. Masalan: 19:30")
                     return
-            await confirm_order(message, d)
 
-    # ✅ Mijozning tasdiqlash tugmasi
+            # ✅ Vaqt tanlangach — previewni chiqaramiz (reply keyboardni yopamiz)
+            await message.answer(" ", reply_markup=ReplyKeyboardRemove())
+            await send_order_preview(message, d)
+            return
+
+        # Noma'lum bosqich
+        await message.answer("❗️ Iltimos, buyurtma oqimini tugmalardan foydalanib davom ettiring.")
+
+    # ✅ Mijoz buyurtmani tasdiqlaydi
     @dp.callback_query(F.data.startswith("confirm_"))
     async def confirm_cb(callback: types.CallbackQuery):
         try:
@@ -144,7 +151,7 @@ def register_handlers(dp):
         await callback.message.answer("✅ Buyurtmangiz haydovchilarga yuborildi.", reply_markup=order_keyboard())
         await callback.answer("Tasdiqlandi.")
 
-    # ❌ Mijozning bekor qilish tugmasi
+    # ❌ Mijoz buyurtmani bekor qiladi (previewdan)
     @dp.callback_query(F.data.startswith("cancelcust_"))
     async def cancel_cust_cb(callback: types.CallbackQuery):
         try:
@@ -246,8 +253,8 @@ def register_handlers(dp):
 
         await callback.answer("Bekor qilindi.")
 
-# --- Yordamchi: mijozga tasdiqlash oynasini ko‘rsatish
-async def confirm_order(message: types.Message, d: dict):
+# --- Yordamchi: mijozga preview (tasdiqlash oynasi) ko‘rsatish
+async def send_order_preview(message: types.Message, d: dict):
     uid = message.from_user.id
 
     # Yo‘nalish matni
@@ -261,7 +268,7 @@ async def confirm_order(message: types.Message, d: dict):
         f"🚚 Mashina: {d['vehicle']}\n"
         f"🧭 Yo‘nalish: {route_type}\n"
         f"🕒 Vaqt: {d['when']}\n\n"
-        "Agar hammasi to‘g‘ri bo‘lsa, pastdagi tugmani bosing 👇"
+        "Hammasi to‘g‘rimi? Tasdiqlash uchun tugmani bosing 👇"
     )
 
     # 🔘 Tasdiqlash / Bekor qilish tugmalari
