@@ -20,6 +20,7 @@ def vehicle_keyboard():
         keyboard=[
             [KeyboardButton(text="Labo"), KeyboardButton(text="Damas")],
             [KeyboardButton(text="Porter"), KeyboardButton(text="Isuzu")],
+            [KeyboardButton(text="Vito"), KeyboardButton(text="Sprinter")],
             [KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)]
         ],
         resize_keyboard=True
