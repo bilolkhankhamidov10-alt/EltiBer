@@ -4,6 +4,7 @@ from keyboards import order_keyboard, vehicle_keyboard, pickup_keyboard, when_ke
 from datetime import datetime
 import config
 
+# Xotira
 drafts = {}   # {customer_id: {...}}
 orders = {}   # {customer_id: {...}}
 
@@ -16,7 +17,7 @@ def register_handlers(dp):
         drafts[uid] = {"stage": "vehicle"}
         await message.answer("🚚 Qanday mashina kerak?", reply_markup=vehicle_keyboard())
 
-    # Buyurtma oqimi
+    # Buyurtma oqimi (bosqichma-bosqich)
     @dp.message()
     async def collect_order(message: types.Message):
         uid = message.from_user.id
@@ -57,7 +58,7 @@ def register_handlers(dp):
                     return
             await confirm_order(message, d)
 
-    # ✅ Tasdiqlash tugmasi
+    # ✅ Mijoz buyurtmani tasdiqlash tugmasi
     @dp.callback_query(F.data.startswith("confirm_"))
     async def confirm_cb(callback: types.CallbackQuery):
         cust_id = int(callback.data.split("_")[1])
@@ -66,14 +67,15 @@ def register_handlers(dp):
 
         order = drafts.pop(cust_id, None)
         if not order:
-            return await callback.answer("Topilmadi.", show_alert=True)
+            return await callback.answer("Buyurtma topilmadi.", show_alert=True)
 
         # Guruhga yuborish
         text = (
             f"📦 Yangi buyurtma!\n"
             f"🚚 Mashina: {order['vehicle']}\n"
             f"➡️ {order['from']} → {order['to']}\n"
-            f"🕒 Vaqt: {order['when']}"
+            f"🕒 Vaqt: {order['when']}\n\n"
+            f"👤 Mijoz buyurtmani tasdiqladi ✅"
         )
         ikb_group = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="❗️ Qabul qilish", callback_data=f"accept_{cust_id}")]
@@ -84,7 +86,7 @@ def register_handlers(dp):
         await callback.message.answer("✅ Buyurtmangiz haydovchilarga yuborildi.", reply_markup=order_keyboard())
         await callback.answer("Tasdiqlandi.")
 
-    # ❌ Mijoz bekor qilishi
+    # ❌ Mijoz buyurtmani bekor qilishi
     @dp.callback_query(F.data.startswith("cancelcust_"))
     async def cancel_cust_cb(callback: types.CallbackQuery):
         cust_id = int(callback.data.split("_")[1])
@@ -96,7 +98,7 @@ def register_handlers(dp):
         await callback.message.answer("❌ Buyurtmangiz bekor qilindi.", reply_markup=order_keyboard())
         await callback.answer("Bekor qilindi.")
 
-    # ❗️ Haydovchi qabul qilishi
+    # ❗️ Haydovchi buyurtmani qabul qilishi
     @dp.callback_query(F.data.startswith("accept_"))
     async def accept_cb(callback: types.CallbackQuery):
         cust_id = int(callback.data.split("_")[1])
@@ -121,12 +123,12 @@ def register_handlers(dp):
         # Mijozga
         await callback.bot.send_message(cust_id, "🚖 Buyurtmangiz haydovchi tomonidan qabul qilindi.")
 
-        # Guruhda yangilash
+        # Guruhni yangilash
         try:
             await callback.bot.edit_message_text(
                 chat_id=config.DRIVERS_CHAT_ID,
                 message_id=order["msg_id"],
-                text=f"{txt_drv}\n\n✅ Qabul qilindi"
+                text=f"{txt_drv}\n\n✅ Haydovchi qabul qildi"
             )
         except:
             pass
@@ -162,14 +164,14 @@ def register_handlers(dp):
 async def confirm_order(message: types.Message, d: dict):
     uid = message.from_user.id
     text = (
-        f"📝 Buyurtmangiz:\n"
+        f"📝 Buyurtma tafsilotlari:\n"
         f"🚚 Mashina: {d['vehicle']}\n"
         f"➡️ {d['from']} → {d['to']}\n"
         f"🕒 Vaqt: {d['when']}\n\n"
-        "Tasdiqlaysizmi?"
+        "Agar hammasi to‘g‘ri bo‘lsa, pastdagi tugmani bosing 👇"
     )
     ikb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"confirm_{uid}")],
+        [InlineKeyboardButton(text="✅ Mijoz buyurtmani tasdiqlash", callback_data=f"confirm_{uid}")],
         [InlineKeyboardButton(text="❌ Bekor qilish", callback_data=f"cancelcust_{uid}")]
     ])
     await message.answer(text, reply_markup=ikb)
