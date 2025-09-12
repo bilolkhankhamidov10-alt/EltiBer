@@ -1,26 +1,25 @@
 import asyncio
 from aiogram import Bot, Dispatcher
-import config
 
-# Handlers
-from handlers import start, customer, driver, payments, common
+from config import TOKEN, TZ
+from payments import dp   # payments ichida dp ishlatilgan
+from start import dp      # start.py ham registratsiya qiladi
+from customer import dp
+from driver import dp
+from database import user_profiles
+from common import trial_watcher
 
-# Bot va Dispatcher yaratamiz
-bot = Bot(token=config.TOKEN)
+bot = Bot(token=TOKEN)
 dp = Dispatcher()
 
-# Handlerlarni ro‘yxatdan o‘tkazamiz
-start.register_handlers(dp)
-customer.register_handlers(dp)
-driver.register_handlers(dp)
-payments.register_handlers(dp)
-common.register_handlers(dp)
-
-# Asosiy polling funksiyasi
 async def main():
     print("🚀 Bot ishga tushmoqda...")
-    await bot.delete_webhook(drop_pending_updates=True)  # eski xabarlarni tashlab yuboradi
-    await dp.start_polling(bot)
+    await bot.delete_webhook(drop_pending_updates=True)
+
+    # Trial monitoring fon rejimida
+    asyncio.create_task(trial_watcher())
+
+    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
 
 if __name__ == "__main__":
     asyncio.run(main())
