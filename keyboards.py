@@ -1,42 +1,43 @@
-from aiogram.types import ReplyKeyboardMarkup, KeyboardButton
+from aiogram.types import (
+    ReplyKeyboardMarkup, KeyboardButton,
+    InlineKeyboardMarkup, InlineKeyboardButton
+)
+from config import (
+    CANCEL, BACK, HOZIR, BOSHQA, DRIVER_BTN, CONTACT_BTN,
+    LOCAL_SCOPE, INTERCITY_SCOPE, REGIONS
+)
 
-# --- Asosiy tugmalar ---
-CANCEL = "❌ Bekor qilish"
-BACK   = "◀️ Ortga"
-HOZIR  = "🕒 Hozir"
-BOSHQA = "⌨️ Boshqa vaqt"
+def rows_from_list(items, per_row=3):
+    return [list(map(lambda t: KeyboardButton(text=t), items[i:i+per_row])) for i in range(0, len(items), per_row)]
 
-# --- Buyurtma turi tugmalari ---
-LOCAL_SCOPE     = "🏙 Qo‘qon ichida"
-INTERCITY_SCOPE = "🛣 Qo‘qondan viloyatga"
+def keyboard_with_back_cancel(options, per_row=3, show_back=True):
+    rows = rows_from_list(options or [], per_row=per_row)
+    tail = []
+    if show_back:
+        tail.append(KeyboardButton(text=BACK))
+    tail.append(KeyboardButton(text=CANCEL))
+    rows.append(tail)
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
-def scope_keyboard():
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text=LOCAL_SCOPE)],
-            [KeyboardButton(text=INTERCITY_SCOPE)],
-            [KeyboardButton(text=CANCEL)]
-        ],
-        resize_keyboard=True
-    )
-
-# --- Mashina tanlash ---
 def vehicle_keyboard():
-    vehicles = ["Labo", "Damas", "Porter", "Isuzu", "Sprinter", "Vito"]
-    # Har qatorda 3 tadan chiqaramiz
-    rows = [vehicles[i:i+3] for i in range(0, len(vehicles), 3)]
-    keyboard = [[KeyboardButton(text=v) for v in row] for row in rows]
-    keyboard.append([KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)])
-    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
+    vehicles = ["Labo", "Damas", "Porter", "Isuzu", "Sprintor", "Vito"]
+    return keyboard_with_back_cancel(vehicles, per_row=3, show_back=False)
 
-# --- Telefon raqam ulashish ---
 def contact_keyboard(text="📲 Telefon raqamni yuborish"):
     return ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text=text, request_contact=True)]],
         resize_keyboard=True
     )
 
-# --- Lokatsiya yuborish ---
+def share_phone_keyboard():
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="📲 Telefon raqamini ulashish", request_contact=True)],
+            [KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)]
+        ],
+        resize_keyboard=True
+    )
+
 def pickup_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
@@ -46,37 +47,21 @@ def pickup_keyboard():
         resize_keyboard=True
     )
 
-# --- Asosiy menyu ---
 def order_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="🚖 Buyurtma berish")],
-            [KeyboardButton(text="👨‍✈️ Haydovchi bo‘lish")],
-            [KeyboardButton(text="📞 Biz bilan bog‘lanish")]
+            [KeyboardButton(text=DRIVER_BTN)],
+            [KeyboardButton(text=CONTACT_BTN)],
         ],
         resize_keyboard=True
     )
 
-# --- Vaqt tugmalari ---
 def when_keyboard():
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text=HOZIR), KeyboardButton(text=BOSHQA)],
-            [KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)]
-        ],
-        resize_keyboard=True
-    )
+    return keyboard_with_back_cancel([HOZIR, BOSHQA], per_row=2, show_back=True)
 
-# --- Viloyatlar ro‘yxati (intercity uchun) ---
-REGIONS = [
-    "Andijon", "Namangan", "Farg‘ona", "Qoraqalpog‘iston", "Samarqand",
-    "Buxoro", "Jizzax", "Sirdaryo", "Surxondaryo", "Qashqadaryo",
-    "Navoiy", "Xorazm", "Toshkent vil", "Toshkent sh"
-]
+def scope_keyboard():
+    return keyboard_with_back_cancel([LOCAL_SCOPE, INTERCITY_SCOPE], per_row=1, show_back=False)
 
 def region_keyboard():
-    # Har qatorda 3 tadan chiqaramiz
-    rows = [REGIONS[i:i+3] for i in range(0, len(REGIONS), 3)]
-    keyboard = [[KeyboardButton(text=r) for r in row] for row in rows]
-    keyboard.append([KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)])
-    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
+    return keyboard_with_back_cancel(REGIONS, per_row=3, show_back=True)
