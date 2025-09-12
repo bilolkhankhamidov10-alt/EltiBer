@@ -3,7 +3,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from keyboards import (
     order_keyboard, vehicle_keyboard, pickup_keyboard, when_keyboard,
     scope_keyboard, region_keyboard,
-    HOZIR, BOSHQA, LOCAL_SCOPE, INTERCITY_SCOPE, REGIONS
+    HOZIR, BOSHQA, LOCAL_SCOPE, INTERCITY_SCOPE, REGIONS, BACK
 )
 from datetime import datetime
 import config
@@ -21,7 +21,7 @@ def register_handlers(dp):
         drafts[uid] = {"stage": "scope"}
         await message.answer("🗺 Buyurtma turini tanlang:", reply_markup=scope_keyboard())
 
-    # 📥 Buyurtma oqimi (bosqichma-bosqich)
+    # 📥 Buyurtma oqimi
     @dp.message()
     async def collect_order(message: types.Message):
         uid = message.from_user.id
@@ -46,7 +46,7 @@ def register_handlers(dp):
                 await message.answer("❗️ Tugmalardan tanlang", reply_markup=scope_keyboard())
                 return
 
-        # 2️⃣ Viloyat (agar intercity bo‘lsa)
+        # 2️⃣ Viloyat (intercity)
         if d["stage"] == "region":
             if txt not in REGIONS:
                 await message.answer("❗️ Ro‘yxatdan viloyat tanlang", reply_markup=region_keyboard())
@@ -57,33 +57,32 @@ def register_handlers(dp):
             await message.answer("🚚 Qanday mashina kerak?", reply_markup=vehicle_keyboard())
             return
 
-        # 3️⃣ Vehicle (mashina)
+        # 3️⃣ Mashina
         if d["stage"] == "vehicle":
             d["vehicle"] = txt
             if d.get("scope") == "local":
                 d["stage"] = "from"
                 await message.answer("📍 Yuk qayerdan olinadi?", reply_markup=pickup_keyboard())
             else:
-                # intercity — from = Qo‘qon bo‘ladi
                 d["stage"] = "when"
                 await message.answer("🕒 Qaysi vaqtda kerak?", reply_markup=when_keyboard())
             return
 
-        # 4️⃣ From (faqat local uchun)
+        # 4️⃣ From (local)
         if d["stage"] == "from":
             d["from"] = txt
             d["stage"] = "to"
             await message.answer("📦 Yuk qayerga yetkaziladi?")
             return
 
-        # 5️⃣ To (faqat local uchun)
+        # 5️⃣ To (local)
         if d["stage"] == "to":
             d["to"] = txt
             d["stage"] = "when"
             await message.answer("🕒 Qaysi vaqtda kerak?", reply_markup=when_keyboard())
             return
 
-        # 6️⃣ When (vaqt)
+        # 6️⃣ Vaqt
         if d["stage"] == "when":
             if txt == HOZIR:
                 d["when"] = datetime.now(config.TZ).strftime("%H:%M")
@@ -123,24 +122,17 @@ def register_handlers(dp):
         await message.answer(text, reply_markup=ikb)
         d["stage"] = "confirm"
 
-    # ✅ Mijoz buyurtmani tasdiqlash tugmasi
+    # ✅ Mijoz tasdiqlashi
     @dp.callback_query(F.data.startswith("confirm_"))
     async def confirm_cb(callback: types.CallbackQuery):
-        try:
-            cust_id = int(callback.data.split("_")[1])
-        except:
-            return await callback.answer("Xato ID.", show_alert=True)
-
+        cust_id = int(callback.data.split("_")[1])
         if callback.from_user.id != cust_id:
             return await callback.answer("Bu sizning buyurtmangiz emas.", show_alert=True)
 
-        order = drafts.get(cust_id)
-        if not order or order.get("stage") != "confirm":
-            return await callback.answer("Buyurtma topilmadi yoki allaqachon tasdiqlangan.", show_alert=True)
+        order = drafts.pop(cust_id, None)
+        if not order:
+            return await callback.answer("Buyurtma topilmadi.", show_alert=True)
 
-        drafts.pop(cust_id, None)
-
-        # Yo‘nalish matni
         if order.get("scope") == "intercity":
             route_type = f"Qo‘qon → {order['to']}"
         else:
@@ -151,7 +143,7 @@ def register_handlers(dp):
             f"🚚 Mashina: {order['vehicle']}\n"
             f"🧭 Yo‘nalish: {route_type}\n"
             f"🕒 Vaqt: {order['when']}\n\n"
-            f"👤 Mijoz buyurtmani tasdiqladi ✅"
+            "👤 Mijoz buyurtmani tasdiqladi ✅"
         )
 
         ikb_group = InlineKeyboardMarkup(inline_keyboard=[
@@ -159,30 +151,23 @@ def register_handlers(dp):
         ])
 
         msg = await callback.bot.send_message(config.DRIVERS_CHAT_ID, text, reply_markup=ikb_group)
-
-        orders[cust_id] = {
-            **order,
-            "status": "open",
-            "msg_id": msg.message_id,
-            "driver_id": None
-        }
+        orders[cust_id] = {**order, "status": "open", "msg_id": msg.message_id, "driver_id": None}
 
         await callback.message.answer("✅ Buyurtmangiz haydovchilarga yuborildi.", reply_markup=order_keyboard())
-        await callback.answer("Buyurtma tasdiqlandi ✅")
+        await callback.answer("Tasdiqlandi ✅")
 
-    # ❌ Mijoz buyurtmani bekor qilishi
+    # ❌ Mijoz bekor qilishi
     @dp.callback_query(F.data.startswith("cancelcust_"))
     async def cancel_cust_cb(callback: types.CallbackQuery):
         cust_id = int(callback.data.split("_")[1])
         if callback.from_user.id != cust_id:
             return await callback.answer("Faqat o‘zingiz bekor qila olasiz.", show_alert=True)
-
         orders.pop(cust_id, None)
         drafts.pop(cust_id, None)
         await callback.message.answer("❌ Buyurtmangiz bekor qilindi.", reply_markup=order_keyboard())
         await callback.answer("Bekor qilindi.")
 
-    # ❗️ Haydovchi buyurtmani qabul qilishi
+    # ❗️ Haydovchi qabul qilishi
     @dp.callback_query(F.data.startswith("accept_"))
     async def accept_cb(callback: types.CallbackQuery):
         cust_id = int(callback.data.split("_")[1])
@@ -193,7 +178,6 @@ def register_handlers(dp):
         order["status"] = "accepted"
         order["driver_id"] = callback.from_user.id
 
-        # Haydovchiga
         txt_drv = (
             f"✅ Buyurtma sizga biriktirildi\n"
             f"➡️ {order['from']} → {order['to']}\n"
@@ -204,11 +188,8 @@ def register_handlers(dp):
             [InlineKeyboardButton(text="❌ Bekor qilish", callback_data=f"canceldrv_{cust_id}")]
         ])
         await callback.bot.send_message(callback.from_user.id, txt_drv, reply_markup=ikb_drv)
-
-        # Mijozga
         await callback.bot.send_message(cust_id, "🚖 Buyurtmangiz haydovchi tomonidan qabul qilindi.")
 
-        # Guruhni yangilash
         try:
             await callback.bot.edit_message_text(
                 chat_id=config.DRIVERS_CHAT_ID,
@@ -219,28 +200,20 @@ def register_handlers(dp):
             pass
         await callback.answer("Qabul qilindi.")
 
-    # ✅ Haydovchi buyurtmani yakunlashi
+    # ✅ Haydovchi yakunlashi
     @dp.callback_query(F.data.startswith("complete_"))
     async def complete_cb(callback: types.CallbackQuery):
         cust_id = int(callback.data.split("_")[1])
         order = orders.get(cust_id)
-
         if not order or order["driver_id"] != callback.from_user.id:
             return await callback.answer("Faqat siz yakunlashingiz mumkin.", show_alert=True)
 
         order["status"] = "completed"
-
-        # Mijozga baholash tugmalari
         ikb_rate = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="⭐️ 1", callback_data=f"rate_{cust_id}_1"),
-             InlineKeyboardButton(text="⭐️ 2", callback_data=f"rate_{cust_id}_2"),
-             InlineKeyboardButton(text="⭐️ 3", callback_data=f"rate_{cust_id}_3"),
-             InlineKeyboardButton(text="⭐️ 4", callback_data=f"rate_{cust_id}_4"),
-             InlineKeyboardButton(text="⭐️ 5", callback_data=f"rate_{cust_id}_5")]
+            [InlineKeyboardButton(text=f"⭐️ {i}", callback_data=f"rate_{cust_id}_{i}") for i in range(1, 6)]
         ])
-        await callback.bot.send_message(cust_id, "✅ Buyurtmangiz yakunlandi.\nIltimos, haydovchini baholang:", reply_markup=ikb_rate)
+        await callback.bot.send_message(cust_id, "✅ Buyurtmangiz yakunlandi.\nIltimos, baholang:", reply_markup=ikb_rate)
 
-        # Guruhni yangilash
         try:
             await callback.bot.edit_message_text(
                 chat_id=config.DRIVERS_CHAT_ID,
@@ -249,36 +222,64 @@ def register_handlers(dp):
             )
         except:
             pass
+        await callback.answer("Yakunlandi ✅")
 
-        await callback.answer("Buyurtma yakunlandi ✅")
-
-    # ⭐️ Mijoz baho berishi
+    # ⭐️ Mijoz baholashi
     @dp.callback_query(F.data.startswith("rate_"))
     async def rate_cb(callback: types.CallbackQuery):
-        parts = callback.data.split("_")
-        cust_id, rating = int(parts[1]), int(parts[2])
-
+        _, cust_id, rating = callback.data.split("_")
+        cust_id, rating = int(cust_id), int(rating)
         order = orders.get(cust_id)
         if not order or callback.from_user.id != cust_id:
-            return await callback.answer("Faqat siz baho bera olasiz.", show_alert=True)
+            return await callback.answer("Faqat mijoz baho bera oladi.", show_alert=True)
 
         order["rating"] = rating
         await callback.message.edit_text(f"⭐️ Siz {rating} ball berdingiz. Rahmat!")
 
-        # 📊 Baholar guruhi uchun matn
-        driver_id = order.get("driver_id", "—")
         txt = (
-            f"📊 <b>Yangi baho!</b>\n\n"
-            f"👤 Mijoz ID: <code>{cust_id}</code>\n"
-            f"👨‍✈️ Haydovchi ID: <code>{driver_id}</code>\n"
-            f"➡️ Yo‘nalish: {order['from']} → {order['to']}\n"
-            f"🕒 Vaqt: {order['when']}\n"
+            f"📊 <b>Yangi baho!</b>\n"
+            f"👤 Mijoz: <code>{cust_id}</code>\n"
+            f"👨‍✈️ Haydovchi: <code>{order.get('driver_id')}</code>\n"
+            f"➡️ {order['from']} → {order['to']}\n"
+            f"🕒 {order['when']}\n"
             f"⭐️ Baho: <b>{rating}</b> / 5"
         )
-
         try:
             await callback.bot.send_message(config.RATINGS_CHAT_ID, txt, parse_mode="HTML")
         except Exception as e:
             print(f"❌ Baholar guruhiga yuborilmadi: {e}")
 
         await callback.answer("Baholadingiz ✅")
+
+    # ◀️ Ortga tugmasi
+    @dp.message(F.text == BACK)
+    async def back_btn(message: types.Message):
+        uid = message.from_user.id
+        if uid not in drafts:
+            return await message.answer("🏠 Asosiy menyu", reply_markup=order_keyboard())
+
+        d = drafts[uid]
+        stage = d["stage"]
+
+        if stage == "vehicle":
+            d["stage"] = "scope"
+            await message.answer("🗺 Buyurtma turini tanlang:", reply_markup=scope_keyboard())
+        elif stage == "from":
+            d["stage"] = "vehicle"
+            await message.answer("🚚 Qanday mashina kerak?", reply_markup=vehicle_keyboard())
+        elif stage == "to":
+            d["stage"] = "from"
+            await message.answer("📍 Yuk qayerdan olinadi?", reply_markup=pickup_keyboard())
+        elif stage == "when":
+            if d.get("scope") == "local":
+                d["stage"] = "to"
+                await message.answer("📦 Yuk qayerga yetkaziladi?")
+            else:
+                d["stage"] = "vehicle"
+                await message.answer("🚚 Qanday mashina kerak?", reply_markup=vehicle_keyboard())
+        elif stage == "region":
+            d["stage"] = "scope"
+            await message.answer("🗺 Buyurtma turini tanlang:", reply_markup=scope_keyboard())
+        else:
+            drafts.pop(uid, None)
+            await message.answer("🏠 Asosiy menyu", reply_markup=order_keyboard())
