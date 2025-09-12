@@ -7,7 +7,7 @@ HOZIR  = "🕒 Hozir"
 BOSHQA = "⌨️ Boshqa vaqt"
 
 # --- Buyurtma turi tugmalari ---
-LOCAL_SCOPE = "🏙 Qo‘qon ichida"
+LOCAL_SCOPE     = "🏙 Qo‘qon ichida"
 INTERCITY_SCOPE = "🛣 Qo‘qondan viloyatga"
 
 def scope_keyboard():
@@ -22,11 +22,12 @@ def scope_keyboard():
 
 # --- Mashina tanlash ---
 def vehicle_keyboard():
-    vehicles = ["Labo", "Damas", "Porter",
-                "Isuzu", "Sprinter", "Vito"]
-    rows = [[KeyboardButton(text=v)] for v in vehicles]
-    rows.append([KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)])
-    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+    vehicles = ["Labo", "Damas", "Porter", "Isuzu", "Sprinter", "Vito"]
+    # Har qatorda 3 tadan chiqaramiz
+    rows = [vehicles[i:i+3] for i in range(0, len(vehicles), 3)]
+    keyboard = [[KeyboardButton(text=v) for v in row] for row in rows]
+    keyboard.append([KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)])
+    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
 
 # --- Telefon raqam ulashish ---
 def contact_keyboard(text="📲 Telefon raqamni yuborish"):
@@ -68,12 +69,14 @@ def when_keyboard():
 
 # --- Viloyatlar ro‘yxati (intercity uchun) ---
 REGIONS = [
-    "Andijon", "Namangan", "Farg‘ona", "Toshkent", "Samarqand",
+    "Andijon", "Namangan", "Farg‘ona", "Qoraqalpog‘iston", "Samarqand",
     "Buxoro", "Jizzax", "Sirdaryo", "Surxondaryo", "Qashqadaryo",
-    "Navoiy", "Xorazm", "Qoraqalpog‘iston"
+    "Navoiy", "Xorazm", "Toshkent vil", "Toshkent sh"
 ]
 
 def region_keyboard():
-    rows = [[KeyboardButton(text=r)] for r in REGIONS]
-    rows.append([KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)])
-    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+    # Har qatorda 3 tadan chiqaramiz
+    rows = [REGIONS[i:i+3] for i in range(0, len(REGIONS), 3)]
+    keyboard = [[KeyboardButton(text=r) for r in row] for row in rows]
+    keyboard.append([KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)])
+    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
