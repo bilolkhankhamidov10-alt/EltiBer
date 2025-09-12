@@ -167,13 +167,7 @@ def register_handlers(dp):
             "driver_id": None
         }
 
-        # Inline tugmalar bilan mijozga ham natija
-        ikb_cust = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🚖 Yana buyurtma berish", callback_data="new_order")],
-            [InlineKeyboardButton(text="🏠 Asosiy menyu", callback_data="main_menu")]
-        ])
-
-        await callback.message.answer("✅ Buyurtmangiz haydovchilarga yuborildi.", reply_markup=ikb_cust)
+        await callback.message.answer("✅ Buyurtmangiz haydovchilarga yuborildi.", reply_markup=order_keyboard())
         await callback.answer("Buyurtma tasdiqlandi ✅")
 
     # ❌ Mijoz buyurtmani bekor qilishi
@@ -206,6 +200,7 @@ def register_handlers(dp):
             f"🕒 {order['when']}"
         )
         ikb_drv = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="✅ Yakunlash", callback_data=f"complete_{cust_id}")],
             [InlineKeyboardButton(text="❌ Bekor qilish", callback_data=f"canceldrv_{cust_id}")]
         ])
         await callback.bot.send_message(callback.from_user.id, txt_drv, reply_markup=ikb_drv)
@@ -224,28 +219,66 @@ def register_handlers(dp):
             pass
         await callback.answer("Qabul qilindi.")
 
-    # ❌ Haydovchi buyurtmani bekor qilishi
-    @dp.callback_query(F.data.startswith("canceldrv_"))
-    async def cancel_drv_cb(callback: types.CallbackQuery):
+    # ✅ Haydovchi buyurtmani yakunlashi
+    @dp.callback_query(F.data.startswith("complete_"))
+    async def complete_cb(callback: types.CallbackQuery):
         cust_id = int(callback.data.split("_")[1])
         order = orders.get(cust_id)
+
         if not order or order["driver_id"] != callback.from_user.id:
-            return await callback.answer("Faqat siz bekor qila olasiz.", show_alert=True)
+            return await callback.answer("Faqat siz yakunlashingiz mumkin.", show_alert=True)
 
-        order["status"] = "open"
-        order["driver_id"] = None
+        order["status"] = "completed"
 
-        # Mijozga xabar
-        await callback.bot.send_message(cust_id, "❌ Haydovchi buyurtmani bekor qildi.")
-
-        # Guruhni qayta ochish
-        ikb_group = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="❗️ Qabul qilish", callback_data=f"accept_{cust_id}")]
+        # Mijozga baholash tugmalari
+        ikb_rate = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="⭐️ 1", callback_data=f"rate_{cust_id}_1"),
+             InlineKeyboardButton(text="⭐️ 2", callback_data=f"rate_{cust_id}_2"),
+             InlineKeyboardButton(text="⭐️ 3", callback_data=f"rate_{cust_id}_3"),
+             InlineKeyboardButton(text="⭐️ 4", callback_data=f"rate_{cust_id}_4"),
+             InlineKeyboardButton(text="⭐️ 5", callback_data=f"rate_{cust_id}_5")]
         ])
-        await callback.bot.edit_message_text(
-            chat_id=config.DRIVERS_CHAT_ID,
-            message_id=order["msg_id"],
-            text=f"📦 Buyurtma yana ochiq!\n➡️ {order['from']} → {order['to']}\n🕒 {order['when']}",
-            reply_markup=ikb_group
+        await callback.bot.send_message(cust_id, "✅ Buyurtmangiz yakunlandi.\nIltimos, haydovchini baholang:", reply_markup=ikb_rate)
+
+        # Guruhni yangilash
+        try:
+            await callback.bot.edit_message_text(
+                chat_id=config.DRIVERS_CHAT_ID,
+                message_id=order["msg_id"],
+                text=f"📦 Buyurtma yakunlandi!\n➡️ {order['from']} → {order['to']}\n🕒 {order['when']}\n👨‍✈️ Haydovchi: {callback.from_user.full_name}"
+            )
+        except:
+            pass
+
+        await callback.answer("Buyurtma yakunlandi ✅")
+
+    # ⭐️ Mijoz baho berishi
+    @dp.callback_query(F.data.startswith("rate_"))
+    async def rate_cb(callback: types.CallbackQuery):
+        parts = callback.data.split("_")
+        cust_id, rating = int(parts[1]), int(parts[2])
+
+        order = orders.get(cust_id)
+        if not order or callback.from_user.id != cust_id:
+            return await callback.answer("Faqat siz baho bera olasiz.", show_alert=True)
+
+        order["rating"] = rating
+        await callback.message.edit_text(f"⭐️ Siz {rating} ball berdingiz. Rahmat!")
+
+        # 📊 Baholar guruhi uchun matn
+        driver_id = order.get("driver_id", "—")
+        txt = (
+            f"📊 <b>Yangi baho!</b>\n\n"
+            f"👤 Mijoz ID: <code>{cust_id}</code>\n"
+            f"👨‍✈️ Haydovchi ID: <code>{driver_id}</code>\n"
+            f"➡️ Yo‘nalish: {order['from']} → {order['to']}\n"
+            f"🕒 Vaqt: {order['when']}\n"
+            f"⭐️ Baho: <b>{rating}</b> / 5"
         )
-        await callback.answer("Bekor qilindi.")
+
+        try:
+            await callback.bot.send_message(config.RATINGS_CHAT_ID, txt, parse_mode="HTML")
+        except Exception as e:
+            print(f"❌ Baholar guruhiga yuborilmadi: {e}")
+
+        await callback.answer("Baholadingiz ✅")
