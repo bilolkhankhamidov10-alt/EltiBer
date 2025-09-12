@@ -1,16 +1,13 @@
 import asyncio
-from aiogram import Bot, Dispatcher
 
-from config import TOKEN, TZ
-from payments import dp   # payments ichida dp ishlatilgan
-from start import dp      # start.py ham registratsiya qiladi
-from customer import dp
-from driver import dp
-from database import user_profiles
+from config import bot, dp
 from common import trial_watcher
 
-bot = Bot(token=TOKEN)
-dp = Dispatcher()
+# Barcha handlerlarni yuklab olish
+import start
+import customer
+import driver
+import payments
 
 async def main():
     print("🚀 Bot ishga tushmoqda...")
