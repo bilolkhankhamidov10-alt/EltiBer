@@ -22,7 +22,8 @@ def scope_keyboard():
 
 # --- Mashina tanlash ---
 def vehicle_keyboard():
-    vehicles = ["Labo", "Damas", "Porter", "Isuzu", "Sprinter", "Vito"]
+    vehicles = ["Labo", "Damas", "Porter",
+                "Isuzu", "Sprinter", "Vito"]
     rows = [[KeyboardButton(text=v)] for v in vehicles]
     rows.append([KeyboardButton(text=BACK), KeyboardButton(text=CANCEL)])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
